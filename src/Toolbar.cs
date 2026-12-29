@@ -282,7 +282,7 @@ namespace SmartByMarco
                 summary.Watermark = "";
                 using (var plan = new CapturePlan(summary))
                     status.Text = plan.Output.Width + " × " + plan.Output.Height + "   ·   " +
-                        (plan.Hevc ? "H.265" : "H.264") + (hotkey ? "   ·   " + HotkeyText : "");
+                        (plan.Hevc ? "H.265" : "H.264") + (plan.HasAudio ? " + AAC" : "") + (hotkey ? "   ·   " + HotkeyText : "");
             }
             catch (Exception) { status.Text = T("Bildschirm nicht verfügbar", "Display unavailable"); }
         }
@@ -376,7 +376,7 @@ namespace SmartByMarco
                     BeginInvoke((Action)delegate
                     {
                         if (token.WaitOne(0)) return;
-                        status.Text = plan.Output.Width + " × " + plan.Output.Height + "   ·   " + (plan.Hevc ? "H.265" : "H.264");
+                        status.Text = plan.Output.Width + " × " + plan.Output.Height + "   ·   " + (plan.Hevc ? "H.265" : "H.264") + (plan.HasAudio ? " + AAC" : "");
                         elapsed.Restart();
                         ticker.Start();
                     });
@@ -386,7 +386,10 @@ namespace SmartByMarco
             catch (Exception ex)
             {
                 if (path != null && File.Exists(path)) lastFile = path;
-                string detail = preferences.Hevc ?
+                string detail = ex is AudioCaptureException
+                    ? T("Audioaufnahme fehlgeschlagen. Prüfe das Gerät und den Mikrofonzugriff in Windows oder wähle eine andere Audioquelle.",
+                        "Audio capture failed. Check the device and Windows microphone access or choose another audio source.")
+                    : preferences.Hevc ?
                     T("H.265-Aufnahme fehlgeschlagen. Prüfe den Windows-HEVC-Encoder oder wähle H.264.",
                     "H.265 recording failed. Check the Windows HEVC encoder or select H.264.") :
                     T("Aufnahme fehlgeschlagen.", "Recording failed.");

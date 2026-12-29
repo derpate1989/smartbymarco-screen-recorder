@@ -10,15 +10,15 @@ using System.Xml.Serialization;
 [assembly: System.Reflection.AssemblyProduct("SmartByMarco - Lightweigt Screen Recorder")]
 [assembly: System.Reflection.AssemblyCompany("SmartByMarco")]
 [assembly: System.Reflection.AssemblyCopyright("SmartByMarco")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
 
 namespace SmartByMarco
 {
     static class Program
     {
         internal const string Name = "SmartByMarco - Lightweigt Screen Recorder";
-        internal const string Version = "1.0.2";
+        internal const string Version = "1.0.3";
         internal const string Website = "https://smartbymarco.de/";
         internal const string SupportWebsite = "https://buymeacoffee.com/smartbymarco";
 
@@ -47,6 +47,8 @@ namespace SmartByMarco
         public int Y;
         public bool Hevc;
         public bool Cursor = true;
+        public string AudioDevice = "";
+        public bool AudioLoopback;
         public string Folder = Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
         public string Watermark = "";
         public int WatermarkSize = 15;
@@ -104,6 +106,9 @@ namespace SmartByMarco
         internal readonly bool Hevc;
         internal readonly bool Cursor;
         internal readonly Bitmap Mark;
+        internal readonly string AudioDevice;
+        internal readonly bool AudioLoopback;
+        internal bool HasAudio { get { return !String.IsNullOrEmpty(AudioDevice); } }
         readonly int markPercent;
         readonly int markPosition;
 
@@ -113,6 +118,8 @@ namespace SmartByMarco
             Monitor = screen.Bounds;
             Hevc = p.Hevc;
             Cursor = p.Cursor;
+            AudioDevice = p.AudioDevice;
+            AudioLoopback = p.AudioLoopback;
             int width = Monitor.Width, height = Monitor.Height;
             if (p.Mode == 1 || p.Mode == 2)
             {

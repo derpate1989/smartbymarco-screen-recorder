@@ -62,7 +62,7 @@ namespace SmartByMarco
 
         internal HelpWindow(bool german)
             : base(Program.T(german, "Hilfe · SmartByMarco", "Help · SmartByMarco"),
-                  new Size(530, 478), Program.T(german, "Schließen", "Close"))
+                  new Size(530, 553), Program.T(german, "Schließen", "Close"))
         {
             this.german = german;
             AddTopic(49, T("Aufnahme starten und stoppen", "Start and stop a recording"),
@@ -77,11 +77,14 @@ namespace SmartByMarco
             AddTopic(274, T("Vorschau und Wasserzeichen", "Preview and watermark"),
                 T("Beim Einstellen zeigt ein roter Rahmen den Ausschnitt. Wähle eine PNG-Datei und stelle Position und Breite ein. Das Wasserzeichen erscheint schwach in der Vorschau.",
                   "While you adjust the area, a red border shows the crop. Choose a PNG and set its position and width. The preview shows the watermark faintly."));
-            AddTopic(349, T("Datei wiederfinden", "Find your recording"),
+            AddTopic(349, T("Ton aufnehmen", "Record audio"),
+                T("Wähle unter Audioquelle ein Mikrofon, auch per Bluetooth, oder ein Ausgabegerät für Systemton. Die MP4 enthält dann eine AAC-Tonspur.",
+                  "Under Audio source, choose a microphone, including a Bluetooth mic, or a playback device for system audio. The MP4 then includes an AAC audio track."));
+            AddTopic(424, T("Datei wiederfinden", "Find your recording"),
                 T("Standardmäßig speichert der Recorder im Ordner Videos. Nach dem Stopp kannst du unten in der Bedienleiste auf den Dateinamen klicken, um die Datei im Explorer zu markieren.",
                   "Recordings go to your Videos folder by default. After stopping, click the filename at the bottom of the toolbar to select the file in Explorer."));
 
-            var done = Theme.Button(T("Schließen", "Close"), 393, 427, 115, 34, true);
+            var done = Theme.Button(T("Schließen", "Close"), 393, 502, 115, 34, true);
             done.DialogResult = DialogResult.Cancel;
             CancelButton = AcceptButton = done;
             Controls.Add(done);

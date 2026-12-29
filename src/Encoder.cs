@@ -21,7 +21,15 @@ namespace SmartByMarco
         static readonly Guid MpegProfile = new Guid("ad76a80b-2d5c-4e0b-b375-64e520137036");
         static readonly Guid Video = FourCC("vids");
 
+        static readonly Guid Audio = FourCC("auds");
+        static readonly Guid AudioChannels = new Guid("37e48bf5-645e-4c5b-89de-ada9e29b696a");
+        static readonly Guid AudioRate = new Guid("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
+        static readonly Guid AudioByteRate = new Guid("1aab75c8-cfef-451c-ab95-ac034b8e1731");
+        static readonly Guid AudioBlockAlign = new Guid("322de230-9eeb-43bd-ab7a-ff412251541d");
+        static readonly Guid AudioBits = new Guid("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
+
         IntPtr writer;
+        int audioStream;
         int stream;
         bool started;
         readonly int sampleSize;
@@ -45,6 +53,7 @@ namespace SmartByMarco
                 Check(Method<AddStream>(writer, 3)(writer, output, out stream), "AddStream");
                 input = CreateType(plan, FourCC("NV12"));
                 Check(Method<SetInput>(writer, 4)(writer, stream, input, IntPtr.Zero), "SetInputMediaType " + (plan.Hevc ? "H.265" : "H.264"));
+                if (plan.HasAudio) AddAudioStream();
                 Check(Method<NoArguments>(writer, 5)(writer), "BeginWriting");
                 writeSample = Method<WriteSample>(writer, 6);
             }
@@ -74,6 +83,43 @@ namespace SmartByMarco
             catch { Release(type); throw; }
         }
 
+        void AddAudioStream()
+        {
+            IntPtr input = IntPtr.Zero, output = IntPtr.Zero;
+            try
+            {
+                output = CreateAudioType(true);
+                Check(Method<AddStream>(writer, 3)(writer, output, out audioStream), "AddStream AAC");
+                input = CreateAudioType(false);
+                Check(Method<SetInput>(writer, 4)(writer, audioStream, input, IntPtr.Zero), "SetInputMediaType PCM");
+            }
+            catch (COMException ex) { throw new AudioCaptureException("AAC", ex); }
+            finally
+            {
+                Release(input);
+                Release(output);
+            }
+        }
+
+        static IntPtr CreateAudioType(bool encoded)
+        {
+            IntPtr type;
+            Check(MFCreateMediaType(out type), "MFCreateMediaType");
+            try
+            {
+                SetGuid(type, MajorType, Audio);
+                SetGuid(type, Subtype, new Guid(encoded ? 0x1610 : 1, 0, 0x10,
+                    0x80, 0, 0, 0xAA, 0, 0x38, 0x9B, 0x71));
+                Set32(type, AudioChannels, AudioCapture.Channels);
+                Set32(type, AudioRate, AudioCapture.SampleRate);
+                Set32(type, AudioBits, 16);
+                Set32(type, AudioByteRate, encoded ? 16000 : AudioCapture.SampleRate * AudioCapture.BlockSize);
+                if (!encoded) Set32(type, AudioBlockAlign, AudioCapture.BlockSize);
+                return type;
+            }
+            catch { Release(type); throw; }
+        }
+
         static Guid FourCC(string value)
         {
             int code = value[0] | value[1] << 8 | value[2] << 16 | value[3] << 24;
@@ -97,20 +143,39 @@ namespace SmartByMarco
 
         internal void Append(DesktopFrames frames, long time, long duration)
         {
+            WriteStream(stream, sampleSize, time, duration, frames.CopyNv12);
+        }
+
+        internal unsafe void AppendAudio(IntPtr data, int length, long time, long duration)
+        {
+            WriteStream(audioStream, length, time, duration, destination =>
+            {
+                if (data != IntPtr.Zero)
+                    Buffer.MemoryCopy((void*)data, (void*)destination, length, length);
+                else
+                {
+                    int* silence = (int*)destination;
+                    for (int i = 0; i < length / sizeof(int); i++) silence[i] = 0;
+                }
+            });
+        }
+
+        void WriteStream(int streamIndex, int length, long time, long duration, Action<IntPtr> fill)
+        {
             IntPtr sample = IntPtr.Zero, buffer = IntPtr.Zero;
             try
             {
                 Check(MFCreateSample(out sample), "MFCreateSample");
-                Check(MFCreateMemoryBuffer(sampleSize, out buffer), "MFCreateMemoryBuffer");
+                Check(MFCreateMemoryBuffer(length, out buffer), "MFCreateMemoryBuffer");
                 IntPtr bytes;
                 Check(Method<LockBuffer>(buffer, 3)(buffer, out bytes, IntPtr.Zero, IntPtr.Zero), "Lock");
-                try { frames.CopyNv12(bytes); }
+                try { fill(bytes); }
                 finally { Check(Method<NoArguments>(buffer, 4)(buffer), "Unlock"); }
-                Check(Method<IntArgument>(buffer, 6)(buffer, sampleSize), "SetCurrentLength");
+                Check(Method<IntArgument>(buffer, 6)(buffer, length), "SetCurrentLength");
                 Check(Method<LongArgument>(sample, 36)(sample, time), "SetSampleTime");
                 Check(Method<LongArgument>(sample, 38)(sample, duration), "SetSampleDuration");
                 Check(Method<PointerArgument>(sample, 42)(sample, buffer), "AddBuffer");
-                Check(writeSample(writer, stream, sample), "WriteSample");
+                Check(writeSample(writer, streamIndex, sample), "WriteSample");
             }
             finally { Release(buffer); Release(sample); }
         }
@@ -125,15 +190,15 @@ namespace SmartByMarco
             started = false;
         }
 
-        static void Release(IntPtr value) { if (value != IntPtr.Zero) Marshal.Release(value); }
+        internal static void Release(IntPtr value) { if (value != IntPtr.Zero) Marshal.Release(value); }
 
-        static void Check(int result, string call)
+        internal static void Check(int result, string call)
         {
             if (result < 0) throw new COMException(call + " (0x" + result.ToString("X8") + ")", result);
         }
 
         // COM vtable slots include the three IUnknown entries.
-        static T Method<T>(IntPtr instance, int slot) where T : class
+        internal static T Method<T>(IntPtr instance, int slot) where T : class
         {
             IntPtr table = Marshal.ReadIntPtr(instance);
             return Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(table, slot * IntPtr.Size), typeof(T)) as T;
@@ -171,6 +236,7 @@ namespace SmartByMarco
             try
             {
                 using (var frames = new DesktopFrames(plan))
+                using (var audio = plan.HasAudio ? new AudioCapture(plan) : null)
                 {
                     Mp4Writer encoder;
                     try { encoder = new Mp4Writer(plan, pending, true); }
@@ -181,8 +247,10 @@ namespace SmartByMarco
                     }
                     using (encoder)
                     {
+                        if (audio != null) audio.Start();
                         var timer = Stopwatch.StartNew();
                         long frameTime = 0;
+                        long videoEnd = 0;
                         bool wrote = false;
                         try
                         {
@@ -191,12 +259,15 @@ namespace SmartByMarco
                                 frames.Grab();
                                 encoder.Append(frames, frameTime, Mp4Writer.FrameDuration);
                                 if (!wrote) { wrote = true; ready(); }
-                                long next = frameTime + Mp4Writer.FrameDuration;
+                                videoEnd = frameTime + Mp4Writer.FrameDuration;
+                                if (audio != null) audio.Drain(encoder, timer.Elapsed.Ticks, false);
+                                long next = videoEnd;
                                 int wait = (int)((next - timer.Elapsed.Ticks) / TimeSpan.TicksPerMillisecond);
                                 if (wait > 0) stop.WaitOne(wait);
                                 frameTime = Math.Max(next, timer.Elapsed.Ticks);
                             }
                             while (!stop.WaitOne(0));
+                            if (audio != null) audio.Drain(encoder, videoEnd, true);
                         }
                         finally
                         {

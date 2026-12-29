@@ -65,13 +65,16 @@ kbd { font: inherit; padding: 1px 5px; background: var(--panel); border: 1px sol
 .section { border-top: 1px solid var(--border); padding-block: 40px; }
 h2 { margin: 0 0 22px; letter-spacing: -.03em; font-size: clamp(1.7rem, 4vw, 2.4rem); }
 h3 { margin: 0 0 12px; font-size: 1.1rem; }
-.features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .features article { background: var(--panel); border: 1px solid var(--border); padding: 20px; border-radius: 12px; }
 .features p { margin: 0; color: var(--muted); }
 .system { margin-bottom: 0; }
 .screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .screens img { border: 1px solid var(--border); border-radius: 12px; }
 .footer { border-top: 1px solid var(--border); padding-block: 16px; }
+@media (max-width: 950px) {
+  .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 @media (max-width: 755px) {
   .hero, .features { grid-template-columns: 1fr; }
   .hero { padding-block: 42px; }

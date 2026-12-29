@@ -21,7 +21,7 @@ Push-Location $PSScriptRoot
 try {
     & $compiler /nologo /target:winexe /unsafe /optimize /platform:anycpu /win32manifest:src\recorder.manifest `
         /resource:assets\buy-me-a-coffee.png,SupportButton.png "/out:$output" `
-        .\src\Program.cs .\src\Desktop.cs .\src\Encoder.cs .\src\Toolbar.cs .\src\Settings.cs .\src\DarkDialog.cs
+        .\src\Program.cs .\src\Desktop.cs .\src\Audio.cs .\src\Encoder.cs .\src\Toolbar.cs .\src\Settings.cs .\src\DarkDialog.cs
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed with exit code $LASTEXITCODE." }
     Get-Item -LiteralPath $output
 }
